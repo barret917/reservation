@@ -1,0 +1,65 @@
+// ---------- генератор и подключение к БД ----------
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- ЗАЛ ----------
+model Zone {
+  id        Int      @id @default(autoincrement())
+  name      String
+  openTime  DateTime @db.Time
+  closeTime DateTime @db.Time
+
+  tables Table[] // связь 1-ко-многим: у зала много столов
+}
+
+// ---------- СТОЛ ----------
+model Table {
+  id        Int     @id @default(autoincrement())
+  zoneId    Int // FK → zones.id
+  number    Int // номер столика (добавил, чтобы был «человеческий»)
+  isBooking Boolean @default(false) // можно ли забронировать?
+
+  zone         Zone          @relation(fields: [zoneId], references: [id]) // принадлежит залу
+  reservations Reservation[] // все брони стола
+}
+
+// ---------- БРОНЬ ----------
+model Reservation {
+  id       Int               @id @default(autoincrement())
+  tableId  Int // FK → tables.id
+  userName String
+  phone    String
+  startsAt DateTime
+  endsAt   DateTime // переименовал «ends»
+  deposit  Decimal           @db.Decimal(5, 2)
+  status   ReservationStatus @default(booked)
+
+  table    Table     @relation(fields: [tableId], references: [id])
+  payments Payment[] // платежи по этой брони
+}
+
+// ---------- ПЛАТЁЖ ----------
+model Payment {
+  id            Int      @id @default(autoincrement())
+  reservationId Int // FK → reservations.id
+  amount        Decimal  @db.Decimal(5, 2)
+  payDate       DateTime @default(now())
+  refunded      Boolean  @default(false) // поправил опечатку
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+}
+
+// ---------- СТАТУСЫ БРОНИ ----------
+enum ReservationStatus {
+  booked
+  arrived
+  no_show
+  cancelled
+}
